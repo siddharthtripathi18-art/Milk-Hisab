@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Milk Hisab</title>
+<meta name="description" content="Daily milk tracker with an automatic monthly total.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Milk Hisab">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F6FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D141F" media="(prefers-color-scheme: dark)">
+<style>
+/* Layout: one narrow column of day rows, a price bar on top, a fixed total bar at the bottom */
+:root {
+  --bg: #F3F6FA; --surface: #FFFFFF; --ink: #12223A; --muted: #5F6E84; --line: #DDE4EE;
+  --accent: #2B63D9; --accent-ink: #FFFFFF; --accent-soft: #E3ECFC; --today: #FFF6DC;
+  --total-bg: #12223A; --total-ink: #FFFFFF; --total-muted: #A9B7CC; --good: #2FA86A;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D141F; --surface: #151F2E; --ink: #E8EEF7; --muted: #93A1B6; --line: #253247;
+    --accent: #5B8EF5; --accent-ink: #0D141F; --accent-soft: #1C2B45; --today: #2A2617;
+    --total-bg: #E8EEF7; --total-ink: #0D141F; --total-muted: #4D5B70; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+.wrap {
+  max-width: 640px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 14px;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 1.7rem; margin: 0; letter-spacing: -0.02em; }
+.month-nav { display: flex; align-items: center; gap: 6px; }
+.month-nav strong { font-size: 1.05rem; min-width: 9.5ch; text-align: center; }
+.icon-btn {
+  width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font-size: 1.3rem; cursor: pointer;
+}
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.rate-bar {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+}
+.rate-bar label { font-weight: 600; }
+.money-input { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding-left: 10px; }
+.money-input span { color: var(--muted); }
+.money-input input {
+  width: 4.5em; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700;
+  font-size: 1.15rem; padding: 9px 8px 9px 4px; font-variant-numeric: tabular-nums;
+}
+.hint { color: var(--muted); font-size: 0.85rem; flex: 1 1 200px; min-width: 0; }
+.link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 6px 0; }
+.tools { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 0.9rem; }
+.saved::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 6px; vertical-align: 1px; }
+
+.days { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.day { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.day:first-child { border-top: 0; }
+.day.is-today { background: var(--today); }
+.date { display: flex; flex-direction: column; line-height: 1.1; }
+.date b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.date small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.date .tag { color: var(--accent); font-weight: 700; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.chip {
+  min-width: 52px; height: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.custom {
+  width: 66px; height: 42px; border-radius: 10px; border: 1px dashed var(--line); background: transparent;
+  color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+}
+.custom.has-value { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.custom::placeholder { color: var(--muted); font-weight: 500; }
+.amt { text-align: right; font-variant-numeric: tabular-nums; min-width: 72px; }
+.amt b { display: block; font-size: 1.05rem; }
+.amt .rate-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.78rem; padding: 2px 0; cursor: pointer; }
+.amt .rate-edit { width: 4.6em; font: inherit; font-size: 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 2px 4px; text-align: right; }
+.empty-amt { color: var(--muted); }
+@media (max-width: 520px) {
+  .day { grid-template-columns: 52px 1fr; }
+  .picks { grid-column: 1 / -1; grid-row: 2; }
+  .amt { grid-column: 2; grid-row: 1; }
+}
+
+.total-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--total-bg); color: var(--total-ink);
+  padding-top: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  box-shadow: 0 -6px 24px rgba(10, 20, 40, 0.18);
+}
+.total-inner { max-width: 640px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stats { display: flex; gap: 20px; font-variant-numeric: tabular-nums; }
+.stat small, .grand small { display: block; color: var(--total-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.stat b { font-size: 1.1rem; }
+.grand { text-align: right; }
+.grand b { font-size: 1.9rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+.install {
+  background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; font-size: 0.92rem; line-height: 1.45;
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.install p { margin: 0; flex: 1; min-width: 0; }
+.backup { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 0.85rem; line-height: 1.45; padding: 4px 2px; }
+.backup .row { display: flex; gap: 16px; flex-wrap: wrap; }
+.note { min-height: 1.2em; }
+@media (prefers-reduced-motion: no-preference) { .chip { transition: background-color .12s, color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Milk Hisab</h1>
+    <div class="month-nav">
+      <button class="icon-btn" id="prev" aria-label="Previous month">‹</button>
+      <strong id="monthLabel">—</strong>
+      <button class="icon-btn" id="next" aria-label="Next month">›</button>
+    </div>
+  </header>
+
+  <div class="install" id="install" hidden>
+    <p>To keep your hisab safe, add this to your Home Screen: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>. Then open it from the icon every time.</p>
+    <button class="link-btn" id="installClose" aria-label="Hide this tip">✕</button>
+  </div>
+
+  <section class="rate-bar" aria-label="Milk price">
+    <label for="rate">Price per litre</label>
+    <span class="money-input"><span>₹</span><input id="rate" type="number" inputmode="decimal" min="0" step="0.5" value="85"></span>
+    <span class="hint">New entries use this price. Days already filled keep their old price.</span>
+    <button class="link-btn" id="applyAll" hidden>Use this price for every day this month</button>
+  </section>
+
+  <div class="tools">
+    <span class="saved" id="saved">Saved on this phone</span>
+    <button class="link-btn" id="copy">Copy bill</button>
+    <span id="clearWrap"><button class="link-btn" id="clear">Clear this month</button></span>
+  </div>
+
+  <section class="days" id="days" aria-label="Daily milk"></section>
+
+  <section class="backup" aria-label="Backup">
+    <span>Your entries are kept only on this phone. Save a backup now and then, in case you change phones.</span>
+    <div class="row">
+      <button class="link-btn" id="backup">Save backup</button>
+      <button class="link-btn" id="restoreBtn">Restore backup</button>
+      <input type="file" id="restore" accept=".json,application/json" hidden>
+    </div>
+    <span class="note" id="backupNote" aria-live="polite"></span>
+  </section>
+</div>
+
+<footer class="total-bar" aria-live="polite">
+  <div class="total-inner">
+    <div class="stats">
+      <div class="stat"><small>Litres</small><b id="tLitres">0</b></div>
+      <div class="stat"><small>Days</small><b id="tDays">0</b></div>
+    </div>
+    <div class="grand"><small id="tLabel">Total</small><b id="tAmount">₹0</b></div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const PRESETS = [1, 1.5, 2, 2.5];
+  const LS_KEY = "milk-hisab-v1";
+  const $ = (id) => document.getElementById(id);
+  const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  const num = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN");
+  const monthName = (y, m) => new Date(y, m, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const keyOf = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
+
+  const now = new Date();
+  let view = { y: now.getFullYear(), m: now.getMonth() };
+  let rate = 85;
+  let days = {};          // { "1": { l: 1.5, r: 85 } }
+  let editingRate = null;
+
+  // ---------- storage (this phone only) ----------
+  function readAll() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; } catch { return {}; } }
+  function writeAll(all) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(all)); $("saved").textContent = "Saved on this phone"; }
+    catch { $("saved").textContent = "Couldn't save. Check the phone's storage."; }
+  }
+  function loadMonth() {
+    const all = readAll();
+    if (typeof all.rate === "number") rate = all.rate;
+    days = (all.months && all.months[keyOf(view.y, view.m)]) || {};
+  }
+  function save() {
+    const all = readAll();
+    all.rate = rate;
+    all.months = all.months || {};
+    if (Object.keys(days).length) all.months[keyOf(view.y, view.m)] = days;
+    else delete all.months[keyOf(view.y, view.m)];
+    writeAll(all);
+  }
+  // Ask the browser not to clear our data when space runs low.
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+
+  // ---------- rendering ----------
+  function render() {
+    $("monthLabel").textContent = monthName(view.y, view.m);
+    const count = new Date(view.y, view.m + 1, 0).getDate();
+    const isThisMonth = view.y === now.getFullYear() && view.m === now.getMonth();
+    const frag = document.createDocumentFragment();
+    for (let d = 1; d <= count; d++) {
+      const entry = days[d];
+      const isToday = isThisMonth && d === now.getDate();
+      const row = document.createElement("div");
+      row.className = "day" + (isToday ? " is-today" : "");
+      row.dataset.day = d;
+
+      const dt = document.createElement("div"); dt.className = "date";
+      const b = document.createElement("b"); b.textContent = d;
+      const sm = document.createElement("small");
+      if (isToday) { sm.textContent = "Today"; sm.className = "tag"; }
+      else sm.textContent = new Date(view.y, view.m, d).toLocaleDateString("en-IN", { weekday: "short" });
+      dt.append(b, sm);
+
+      const picks = document.createElement("div"); picks.className = "picks";
+      const isPreset = entry && PRESETS.includes(entry.l);
+      PRESETS.forEach((p) => {
+        const c = document.createElement("button");
+        c.className = "chip"; c.type = "button"; c.dataset.l = p; c.textContent = p + "L";
+        c.setAttribute("aria-label", `${p} litre on day ${d}`);
+        c.setAttribute("aria-pressed", entry && entry.l === p ? "true" : "false");
+        picks.append(c);
+      });
+      const custom = document.createElement("input");
+      custom.className = "custom" + (entry && !isPreset ? " has-value" : "");
+      custom.type = "number"; custom.inputMode = "decimal"; custom.min = "0"; custom.step = "0.25";
+      custom.placeholder = "Other"; custom.id = `custom-${d}`;
+      custom.setAttribute("aria-label", `Other amount in litres for day ${d}`);
+      if (entry && !isPreset) custom.value = entry.l;
+      picks.append(custom);
+
+      const amt = document.createElement("div"); amt.className = "amt";
+      if (entry) {
+        const ab = document.createElement("b"); ab.textContent = inr.format(entry.l * entry.r); amt.append(ab);
+        if (editingRate === d) {
+          const ri = document.createElement("input");
+          ri.className = "rate-edit"; ri.type = "number"; ri.inputMode = "decimal"; ri.id = `rate-${d}`;
+          ri.value = entry.r; ri.setAttribute("aria-label", `Price per litre for day ${d}`);
+          amt.append(ri);
+          requestAnimationFrame(() => { ri.focus(); ri.select(); });
+        } else {
+          const rb = document.createElement("button");
+          rb.type = "button"; rb.className = "rate-btn"; rb.textContent = `@ ₹${num(entry.r)}/L`;
+          rb.title = "Change the price for this day";
+          amt.append(rb);
+        }
+      } else {
+        const e = document.createElement("b"); e.className = "empty-amt"; e.textContent = "—"; amt.append(e);
+      }
+      row.append(dt, picks, amt);
+      frag.append(row);
+    }
+    $("days").replaceChildren(frag);
+    renderTotals();
+  }
+
+  function renderTotals() {
+    let litres = 0, amount = 0, n = 0;
+    Object.values(days).forEach((e) => { if (e && e.l > 0) { litres += e.l; amount += e.l * e.r; n++; } });
+    $("tLitres").textContent = num(litres) + " L";
+    $("tDays").textContent = n;
+    $("tAmount").textContent = inr.format(amount);
+    $("tLabel").textContent = "Total for " + new Date(view.y, view.m, 1).toLocaleDateString("en-IN", { month: "long" });
+    $("applyAll").hidden = !Object.values(days).some((e) => e && e.r !== rate);
+    $("applyAll").textContent = `Use ₹${num(rate)} for every day this month`;
+    return { litres, amount, n };
+  }
+
+  function setDay(d, l) {
+    if (!(l > 0)) delete days[d];
+    else days[d] = { l, r: days[d] ? days[d].r : rate };
+    save();
+  }
+
+  // ---------- events ----------
+  $("days").addEventListener("click", (e) => {
+    const row = e.target.closest(".day"); if (!row) return;
+    const d = +row.dataset.day;
+    const chip = e.target.closest(".chip");
+    if (chip) {
+      const l = +chip.dataset.l;
+      setDay(d, days[d] && days[d].l === l ? 0 : l); // tap again to clear
+      render();
+    } else if (e.target.closest(".rate-btn")) { editingRate = d; render(); }
+  });
+  $("days").addEventListener("input", (e) => {
+    if (!e.target.classList.contains("custom")) return;
+    const d = +e.target.closest(".day").dataset.day;
+    const l = parseFloat(e.target.value);
+    if (l > 0) days[d] = { l, r: days[d] ? days[d].r : rate }; else delete days[d];
+    renderTotals();
+  });
+  $("days").addEventListener("change", (e) => {
+    const row = e.target.closest(".day"); if (!row) return;
+    const d = +row.dataset.day;
+    if (e.target.classList.contains("custom")) { setDay(d, parseFloat(e.target.value)); render(); }
+    else if (e.target.classList.contains("rate-edit")) {
+      const r = parseFloat(e.target.value);
+      if (days[d] && r >= 0) { days[d].r = r; save(); }
+      editingRate = null; render();
+    }
+  });
+  $("days").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") e.target.blur();
+    if (e.key === "Escape" && e.target.classList.contains("rate-edit")) { editingRate = null; render(); }
+  });
+  $("days").addEventListener("focusout", (e) => {
+    if (!e.target.classList.contains("rate-edit")) return;
+    setTimeout(() => {
+      if (editingRate !== null && !(document.activeElement && document.activeElement.classList.contains("rate-edit"))) { editingRate = null; render(); }
+    }, 0);
+  });
+
+  $("rate").addEventListener("change", () => {
+    const r = parseFloat($("rate").value);
+    if (!(r >= 0)) { $("rate").value = rate; return; }
+    rate = r; save(); renderTotals();
+  });
+  $("applyAll").addEventListener("click", () => { Object.values(days).forEach((e) => { e.r = rate; }); save(); render(); });
+
+  function go(delta) {
+    const dt = new Date(view.y, view.m + delta, 1);
+    view = { y: dt.getFullYear(), m: dt.getMonth() };
+    editingRate = null; loadMonth(); render(); window.scrollTo(0, 0);
+  }
+  $("prev").addEventListener("click", () => go(-1));
+  $("next").addEventListener("click", () => go(1));
+
+  function billText() {
+    const t = renderTotals();
+    const lines = [`Milk bill: ${monthName(view.y, view.m)}`];
+    Object.keys(days).map(Number).sort((a, b) => a - b).forEach((d) => {
+      const e = days[d]; lines.push(`${d}: ${num(e.l)} L × ₹${num(e.r)} = ${inr.format(e.l * e.r)}`);
+    });
+    lines.push(`Total: ${num(t.litres)} L over ${t.n} days = ${inr.format(t.amount)}`);
+    return lines.join("\n");
+  }
+  $("copy").addEventListener("click", async () => {
+    const btn = $("copy"), text = billText();
+    const done = (m) => { btn.textContent = m; setTimeout(() => (btn.textContent = "Copy bill"), 1800); };
+    try { await navigator.clipboard.writeText(text); done("Copied"); }
+    catch { done("Couldn't copy"); }
+  });
+
+  function askClear() {
+    const wrap = $("clearWrap"); wrap.replaceChildren();
+    const q = document.createElement("span"); q.textContent = "Clear every day this month? ";
+    const yes = document.createElement("button"); yes.className = "link-btn"; yes.textContent = "Yes, clear";
+    const no = document.createElement("button"); no.className = "link-btn"; no.textContent = "Keep"; no.style.marginLeft = "12px";
+    yes.onclick = () => { days = {}; save(); render(); restoreClear(); };
+    no.onclick = restoreClear;
+    wrap.append(q, yes, no);
+  }
+  function restoreClear() {
+    const b = document.createElement("button"); b.className = "link-btn"; b.id = "clear"; b.textContent = "Clear this month";
+    b.onclick = askClear; $("clearWrap").replaceChildren(b);
+  }
+  $("clear").onclick = askClear;
+
+  // ---------- backup / restore ----------
+  $("backup").addEventListener("click", async () => {
+    const all = readAll();
+    const name = `milk-hisab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([JSON.stringify({ app: "milk-hisab", version: 1, ...all }, null, 1)], { type: "application/json" });
+    const file = new File([blob], name, { type: "application/json" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Milk Hisab backup" });
+        $("backupNote").textContent = "Backup ready. Keep it in Files, WhatsApp or email.";
+        return;
+      }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $("backupNote").textContent = "Backup saved to your downloads.";
+  });
+  $("restoreBtn").addEventListener("click", () => $("restore").click());
+  $("restore").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || data.app !== "milk-hisab" || typeof data.months !== "object") throw new Error();
+      const all = readAll();
+      all.months = Object.assign({}, all.months || {}, data.months);
+      if (typeof data.rate === "number") all.rate = data.rate;
+      writeAll(all); loadMonth(); $("rate").value = rate; render();
+      $("backupNote").textContent = "Backup restored.";
+    } catch { $("backupNote").textContent = "That file isn't a Milk Hisab backup. Pick the file saved with \"Save backup\"."; }
+    e.target.value = "";
+  });
+
+  // ---------- Home Screen tip (iPhone Safari, not yet installed) ----------
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let tipHidden = false; try { tipHidden = localStorage.getItem("milk-hisab-tip") === "hide"; } catch {}
+  if (isIOS && !standalone && !tipHidden) $("install").hidden = false;
+  $("installClose").addEventListener("click", () => { $("install").hidden = true; try { localStorage.setItem("milk-hisab-tip", "hide"); } catch {} });
+
+  // ---------- offline support ----------
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // ---------- start ----------
+  loadMonth();
+  $("rate").value = rate;
+  render();
+  const todayRow = document.querySelector(".day.is-today");
+  if (todayRow && todayRow.dataset.day > 4) todayRow.scrollIntoView({ block: "center" });
+})();
+</script>
+</body>
+</html>
