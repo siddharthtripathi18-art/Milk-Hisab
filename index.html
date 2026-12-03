@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milk Hisab</title>
-<meta name="description" content="Daily milk tracker with an automatic monthly total.">
+<meta name="description" content="Daily milk tracker and ration list.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -12,149 +12,227 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Milk Hisab">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F3F6FA" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0D141F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6F6F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161719" media="(prefers-color-scheme: dark)">
 <style>
-/* Layout: one narrow column of day rows, a price bar on top, a fixed total bar at the bottom */
+/* Minimal, calm: soft neutral ground, white sheets without borders, one muted sage accent */
 :root {
-  --bg: #F3F6FA; --surface: #FFFFFF; --ink: #12223A; --muted: #5F6E84; --line: #DDE4EE;
-  --accent: #2B63D9; --accent-ink: #FFFFFF; --accent-soft: #E3ECFC; --today: #FFF6DC;
-  --total-bg: #12223A; --total-ink: #FFFFFF; --total-muted: #A9B7CC; --good: #2FA86A;
+  --bg: #F6F6F3; --surface: #FFFFFF; --chip: #F0F0EC; --ink: #2A2D31; --muted: #8D9198; --line: #EEEEEA;
+  --accent: #4F8A7C; --accent-ink: #FFFFFF; --accent-soft: #E8F1EE; --today: #F3F8F6;
+  --skip: #C0705F; --skip-soft: #F8ECE9; --good: #4F8A7C;
+  --shadow: 0 1px 2px rgba(30, 35, 40, 0.04), 0 4px 16px rgba(30, 35, 40, 0.04);
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0D141F; --surface: #151F2E; --ink: #E8EEF7; --muted: #93A1B6; --line: #253247;
-    --accent: #5B8EF5; --accent-ink: #0D141F; --accent-soft: #1C2B45; --today: #2A2617;
-    --total-bg: #E8EEF7; --total-ink: #0D141F; --total-muted: #4D5B70; color-scheme: dark;
+    --bg: #161719; --surface: #1E1F22; --chip: #26282B; --ink: #E3E3DF; --muted: #8B8F95; --line: #2A2C2F;
+    --accent: #84B9AB; --accent-ink: #141615; --accent-soft: #233330; --today: #1F2725;
+    --skip: #DE9585; --skip-soft: #36262A; --good: #84B9AB;
+    --shadow: none; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px;
-  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.4;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
 }
 .wrap {
-  max-width: 640px; margin: 0 auto;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-top: calc(16px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column; gap: 14px;
+  max-width: 600px; margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 16px;
 }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 1.7rem; margin: 0; letter-spacing: -0.02em; }
-.month-nav { display: flex; align-items: center; gap: 6px; }
-.month-nav strong { font-size: 1.05rem; min-width: 9.5ch; text-align: center; }
+body.tab-milk .wrap { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 40px; }
+h1 { font-size: 1.45rem; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 0.95rem; font-weight: 600; margin: 0; }
+.month-nav { display: flex; align-items: center; gap: 2px; }
+.month-nav strong { font-size: 0.98rem; font-weight: 600; min-width: 9.5ch; text-align: center; }
 .icon-btn {
-  width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); font-size: 1.3rem; cursor: pointer;
+  width: 38px; height: 38px; border-radius: 50%; border: 0;
+  background: transparent; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer;
 }
+.icon-btn:active { background: var(--chip); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.rate-bar {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  padding: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
-}
-.rate-bar label { font-weight: 600; }
-.money-input { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding-left: 10px; }
+/* tabs: quiet segmented control */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--chip); border-radius: 12px; }
+.tab { height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.panel[hidden] { display: none !important; }
+.panel { display: flex; flex-direction: column; gap: 14px; }
+
+.card { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+.rate-bar { padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rate-bar label { font-weight: 500; color: var(--muted); font-size: 0.92rem; }
+.money-input { display: inline-flex; align-items: center; border-radius: 10px; background: var(--chip); padding-left: 12px; }
 .money-input span { color: var(--muted); }
 .money-input input {
-  width: 4.5em; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700;
-  font-size: 1.15rem; padding: 9px 8px 9px 4px; font-variant-numeric: tabular-nums;
+  width: 4.2em; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600;
+  font-size: 1.1rem; padding: 8px 8px 8px 4px; font-variant-numeric: tabular-nums;
 }
-.hint { color: var(--muted); font-size: 0.85rem; flex: 1 1 200px; min-width: 0; }
-.link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 6px 0; }
-.tools { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 0.9rem; }
-.saved::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 6px; vertical-align: 1px; }
+.hint { color: var(--muted); font-size: 0.82rem; flex: 1 1 200px; min-width: 0; }
+.link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 500; cursor: pointer; padding: 6px 0; }
+.link-btn.danger { color: var(--skip); }
+.tools { display: flex; gap: 4px 18px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 0.88rem; padding: 0 4px; }
+.saved::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--good); margin-right: 7px; vertical-align: 2px; }
 
-.days { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.day { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
-.day:first-child { border-top: 0; }
+/* milk days */
+.days { display: flex; flex-direction: column; overflow: hidden; }
+.day { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 8px 12px; padding: 12px 14px; position: relative; }
+.day + .day::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
 .day.is-today { background: var(--today); }
-.date { display: flex; flex-direction: column; line-height: 1.1; }
-.date b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.date small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
-.date .tag { color: var(--accent); font-weight: 700; }
+.day.is-today::before, .day.is-today + .day::before { display: none; }
+.date { display: flex; align-items: baseline; gap: 6px; line-height: 1.1; }
+.date b { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.date small { color: var(--muted); font-size: 0.78rem; }
+.date .tag { color: var(--accent); font-weight: 600; }
+.day.is-skipped .date b { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--skip); }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .chip {
-  min-width: 52px; height: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  min-width: 48px; height: 40px; padding: 0 9px; border-radius: 10px; border: 0;
+  background: var(--chip); color: var(--ink); font: inherit; font-size: 0.92rem; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.chip.skip { min-width: 40px; color: var(--muted); font-size: 0.95rem; }
+.chip.skip[aria-pressed="true"] { background: var(--skip-soft); color: var(--skip); }
 .custom {
-  width: 66px; height: 42px; border-radius: 10px; border: 1px dashed var(--line); background: transparent;
-  color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+  width: 62px; height: 40px; border-radius: 10px; border: 0; background: var(--chip);
+  color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums;
 }
-.custom.has-value { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
-.custom::placeholder { color: var(--muted); font-weight: 500; }
+.custom.has-value { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.custom::placeholder { color: var(--muted); font-weight: 400; font-size: 0.88rem; }
 .amt { text-align: right; font-variant-numeric: tabular-nums; min-width: 72px; }
-.amt b { display: block; font-size: 1.05rem; }
-.amt .rate-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.78rem; padding: 2px 0; cursor: pointer; }
-.amt .rate-edit { width: 4.6em; font: inherit; font-size: 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 2px 4px; text-align: right; }
-.empty-amt { color: var(--muted); }
+.amt b { display: block; font-size: 1rem; font-weight: 600; }
+.amt .rate-btn { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.75rem; padding: 2px 0; cursor: pointer; }
+.amt .rate-edit { width: 4.6em; font: inherit; font-size: 16px; border: 0; border-radius: 6px; background: var(--chip); color: var(--ink); padding: 3px 6px; text-align: right; }
+.empty-amt { color: var(--line); font-weight: 400 !important; }
+.no-milk { color: var(--skip); font-weight: 500; font-size: 0.85rem; }
 @media (max-width: 520px) {
-  .day { grid-template-columns: 52px 1fr; }
-  .picks { grid-column: 1 / -1; grid-row: 2; }
+  .day { grid-template-columns: 1fr auto; }
+  .picks { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr) minmax(0, 0.9fr); }
+  .picks .chip { min-width: 0; padding: 0 2px; }
+  .picks .custom { width: 100%; min-width: 0; }
   .amt { grid-column: 2; grid-row: 1; }
 }
 
+/* total: a light sheet, not a heavy block */
 .total-bar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--total-bg); color: var(--total-ink);
-  padding-top: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  box-shadow: 0 -6px 24px rgba(10, 20, 40, 0.18);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); color: var(--ink);
+  padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  border-top: 1px solid var(--line); box-shadow: 0 -4px 20px rgba(30, 35, 40, 0.05);
 }
-.total-inner { max-width: 640px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.stats { display: flex; gap: 20px; font-variant-numeric: tabular-nums; }
-.stat small, .grand small { display: block; color: var(--total-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
-.stat b { font-size: 1.1rem; }
+.total-bar[hidden] { display: none; }
+.total-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stats { display: flex; gap: 18px; font-variant-numeric: tabular-nums; }
+.stat small, .grand small { display: block; color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+.stat b { font-size: 1rem; font-weight: 600; white-space: nowrap; }
 .grand { text-align: right; }
-.grand b { font-size: 1.9rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.grand b { font-size: 1.6rem; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+@media (max-width: 400px) { .stats { gap: 12px; } .grand b { font-size: 1.4rem; } }
 
-.install {
-  background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; font-size: 0.92rem; line-height: 1.45;
-  display: flex; gap: 12px; align-items: flex-start;
+/* ration list */
+.search-box { position: relative; }
+.search-box input {
+  width: 100%; height: 48px; border-radius: 14px; border: 0; background: var(--surface); box-shadow: var(--shadow);
+  color: var(--ink); font: inherit; font-size: 16px; padding: 0 44px 0 16px;
 }
+.search-box input::placeholder { color: var(--muted); }
+.search-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.search-box .clear-q { position: absolute; right: 5px; top: 5px; width: 38px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.results { display: flex; flex-direction: column; overflow: hidden; }
+.res-label { padding: 12px 16px 4px; font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+.res, .item { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 9px 14px; position: relative; }
+.res + .res::before, .item + .item::before { content: ""; position: absolute; top: 0; left: 66px; right: 14px; height: 1px; background: var(--line); }
+.thumb { width: 40px; height: 40px; border-radius: 10px; background: var(--chip); color: var(--muted); display: grid; place-items: center; font-weight: 600; font-size: 0.95rem; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; }
+.res-text, .item-text { min-width: 0; }
+.res-text b, .item-text b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.res-text small, .item-text small { display: block; color: var(--muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.add-btn { height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.add-btn.added { background: transparent; color: var(--muted); font-weight: 500; }
+.res-note { padding: 10px 16px 14px; color: var(--muted); font-size: 0.86rem; }
+.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 4px 0; }
+.list-head small { color: var(--muted); font-size: 0.82rem; }
+.items { display: flex; flex-direction: column; overflow: hidden; }
+.item { grid-template-columns: 40px 1fr auto auto; }
+.tick { width: 28px; height: 28px; margin: 0 6px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: transparent; font-size: 0.85rem; font-weight: 700; cursor: pointer; padding: 0; }
+.item.done .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.item.done .item-text b { text-decoration: line-through; color: var(--muted); }
+.qty { width: 70px; height: 34px; border-radius: 9px; border: 0; background: var(--chip); color: var(--ink); font: inherit; font-size: 16px; text-align: center; }
+.qty::placeholder { color: var(--muted); font-size: 0.85rem; }
+.remove { width: 30px; height: 34px; border: 0; background: none; color: var(--muted); font-size: 0.95rem; cursor: pointer; opacity: 0.7; }
+.empty { padding: 26px 18px; color: var(--muted); text-align: center; line-height: 1.5; font-size: 0.92rem; }
+
+.install { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; font-size: 0.88rem; line-height: 1.45; display: flex; gap: 12px; align-items: flex-start; }
 .install p { margin: 0; flex: 1; min-width: 0; }
-.backup { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 0.85rem; line-height: 1.45; padding: 4px 2px; }
-.backup .row { display: flex; gap: 16px; flex-wrap: wrap; }
+.backup { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 0.82rem; line-height: 1.45; padding: 8px 4px 0; }
+.backup .row { display: flex; gap: 18px; flex-wrap: wrap; }
 .note { min-height: 1.2em; }
-@media (prefers-reduced-motion: no-preference) { .chip { transition: background-color .12s, color .12s; } }
+@media (prefers-reduced-motion: no-preference) { .chip, .tab, .tick, .custom { transition: background-color .15s, color .15s; } }
 </style>
 </head>
-<body>
+<body class="tab-milk">
 <div class="wrap">
   <header>
     <h1>Milk Hisab</h1>
-    <div class="month-nav">
+    <div class="month-nav" id="monthNav">
       <button class="icon-btn" id="prev" aria-label="Previous month">‹</button>
       <strong id="monthLabel">—</strong>
       <button class="icon-btn" id="next" aria-label="Next month">›</button>
     </div>
   </header>
 
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabMilk" aria-selected="true" aria-controls="panelMilk">Milk</button>
+    <button class="tab" role="tab" id="tabRation" aria-selected="false" aria-controls="panelRation">Ration list</button>
+  </div>
+
   <div class="install" id="install" hidden>
     <p>To keep your hisab safe, add this to your Home Screen: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>. Then open it from the icon every time.</p>
     <button class="link-btn" id="installClose" aria-label="Hide this tip">✕</button>
   </div>
 
-  <section class="rate-bar" aria-label="Milk price">
-    <label for="rate">Price per litre</label>
-    <span class="money-input"><span>₹</span><input id="rate" type="number" inputmode="decimal" min="0" step="0.5" value="85"></span>
-    <span class="hint">New entries use this price. Days already filled keep their old price.</span>
-    <button class="link-btn" id="applyAll" hidden>Use this price for every day this month</button>
+  <!-- MILK -->
+  <section class="panel" id="panelMilk" role="tabpanel" aria-labelledby="tabMilk">
+    <div class="card rate-bar">
+      <label for="rate">Price per litre</label>
+      <span class="money-input"><span>₹</span><input id="rate" type="number" inputmode="decimal" min="0" step="0.5" value="85"></span>
+      <span class="hint">Tap ✕ on days with no milk. A new price applies to days you fill in after.</span>
+      <button class="link-btn" id="applyAll" hidden>Use this price for every day this month</button>
+    </div>
+    <div class="tools">
+      <span class="saved" id="saved">Saved</span>
+      <button class="link-btn" id="copy">Copy bill</button>
+      <span id="clearWrap"><button class="link-btn" id="clear">Clear this month</button></span>
+    </div>
+    <div class="card days" id="days" aria-label="Daily milk"></div>
   </section>
 
-  <div class="tools">
-    <span class="saved" id="saved">Saved on this phone</span>
-    <button class="link-btn" id="copy">Copy bill</button>
-    <span id="clearWrap"><button class="link-btn" id="clear">Clear this month</button></span>
-  </div>
+  <!-- RATION -->
+  <section class="panel" id="panelRation" role="tabpanel" aria-labelledby="tabRation" hidden>
+    <div class="search-box">
+      <input id="q" type="search" placeholder="Search: atta, dal, Amul butter…" autocomplete="off" enterkeyhint="search" aria-label="Search products">
+      <button class="clear-q" id="clearQ" aria-label="Clear search" hidden>✕</button>
+    </div>
+    <div class="card results" id="results" hidden aria-live="polite"></div>
 
-  <section class="days" id="days" aria-label="Daily milk"></section>
+    <div class="list-head">
+      <h2>My list</h2>
+      <small id="listCount"></small>
+    </div>
+    <div class="card items" id="items"></div>
+    <div class="tools">
+      <button class="link-btn" id="shareList">Share list</button>
+      <button class="link-btn" id="removeDone">Remove ticked</button>
+      <span id="clearListWrap"><button class="link-btn danger" id="clearList">Clear list</button></span>
+    </div>
+  </section>
 
   <section class="backup" aria-label="Backup">
     <span>Your entries are kept only on this phone. Save a backup now and then, in case you change phones.</span>
@@ -167,11 +245,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   </section>
 </div>
 
-<footer class="total-bar" aria-live="polite">
+<footer class="total-bar" id="totalBar" aria-live="polite">
   <div class="total-inner">
     <div class="stats">
       <div class="stat"><small>Litres</small><b id="tLitres">0</b></div>
-      <div class="stat"><small>Days</small><b id="tDays">0</b></div>
+      <div class="stat"><small>Milk days</small><b id="tDays">0</b></div>
+      <div class="stat"><small>No milk</small><b id="tSkip">0</b></div>
     </div>
     <div class="grand"><small id="tLabel">Total</small><b id="tAmount">₹0</b></div>
   </div>
@@ -180,23 +259,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 <script>
 (() => {
   const PRESETS = [1, 1.5, 2, 2.5];
-  const LS_KEY = "milk-hisab-v1";
+  const LS_KEY = "milk-hisab-v1";          // milk data (never rename: phones already use it)
+  const LS_RATION = "milk-hisab-ration-v1";
+  const LS_TAB = "milk-hisab-tab";
   const $ = (id) => document.getElementById(id);
   const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
   const num = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN");
   const monthName = (y, m) => new Date(y, m, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const keyOf = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   const now = new Date();
   let view = { y: now.getFullYear(), m: now.getMonth() };
   let rate = 85;
-  let days = {};          // { "1": { l: 1.5, r: 85 } }
+  let days = {};          // { "1": { l: 1.5, r: 85 } } or { "2": { skip: true } }
   let editingRate = null;
 
-  // ---------- storage (this phone only) ----------
+  // ================= MILK =================
   function readAll() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; } catch { return {}; } }
   function writeAll(all) {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(all)); $("saved").textContent = "Saved on this phone"; }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(all)); $("saved").textContent = "Saved"; }
     catch { $("saved").textContent = "Couldn't save. Check the phone's storage."; }
   }
   function loadMonth() {
@@ -212,10 +294,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     else delete all.months[keyOf(view.y, view.m)];
     writeAll(all);
   }
-  // Ask the browser not to clear our data when space runs low.
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 
-  // ---------- rendering ----------
+  const isMilk = (e) => e && !e.skip && e.l > 0;
+
   function render() {
     $("monthLabel").textContent = monthName(view.y, view.m);
     const count = new Date(view.y, view.m + 1, 0).getDate();
@@ -223,52 +305,55 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     const frag = document.createDocumentFragment();
     for (let d = 1; d <= count; d++) {
       const entry = days[d];
+      const skipped = !!(entry && entry.skip);
       const isToday = isThisMonth && d === now.getDate();
-      const row = document.createElement("div");
-      row.className = "day" + (isToday ? " is-today" : "");
+      const row = el("div", "day" + (isToday ? " is-today" : "") + (skipped ? " is-skipped" : ""));
       row.dataset.day = d;
 
-      const dt = document.createElement("div"); dt.className = "date";
-      const b = document.createElement("b"); b.textContent = d;
-      const sm = document.createElement("small");
-      if (isToday) { sm.textContent = "Today"; sm.className = "tag"; }
-      else sm.textContent = new Date(view.y, view.m, d).toLocaleDateString("en-IN", { weekday: "short" });
-      dt.append(b, sm);
+      const dt = el("div", "date");
+      dt.append(el("b", null, d));
+      const sm = el("small", isToday ? "tag" : null, isToday ? "Today" : new Date(view.y, view.m, d).toLocaleDateString("en-IN", { weekday: "short" }));
+      dt.append(sm);
 
-      const picks = document.createElement("div"); picks.className = "picks";
-      const isPreset = entry && PRESETS.includes(entry.l);
+      const picks = el("div", "picks");
+      const isPreset = isMilk(entry) && PRESETS.includes(entry.l);
       PRESETS.forEach((p) => {
-        const c = document.createElement("button");
-        c.className = "chip"; c.type = "button"; c.dataset.l = p; c.textContent = p + "L";
+        const c = el("button", "chip", p + "L");
+        c.type = "button"; c.dataset.l = p;
         c.setAttribute("aria-label", `${p} litre on day ${d}`);
-        c.setAttribute("aria-pressed", entry && entry.l === p ? "true" : "false");
+        c.setAttribute("aria-pressed", isMilk(entry) && entry.l === p ? "true" : "false");
         picks.append(c);
       });
-      const custom = document.createElement("input");
-      custom.className = "custom" + (entry && !isPreset ? " has-value" : "");
+      const custom = el("input", "custom" + (isMilk(entry) && !isPreset ? " has-value" : ""));
       custom.type = "number"; custom.inputMode = "decimal"; custom.min = "0"; custom.step = "0.25";
       custom.placeholder = "Other"; custom.id = `custom-${d}`;
       custom.setAttribute("aria-label", `Other amount in litres for day ${d}`);
-      if (entry && !isPreset) custom.value = entry.l;
+      if (isMilk(entry) && !isPreset) custom.value = entry.l;
       picks.append(custom);
+      const sk = el("button", "chip skip", "✕");
+      sk.type = "button";
+      sk.setAttribute("aria-label", `No milk on day ${d}`);
+      sk.setAttribute("aria-pressed", skipped ? "true" : "false");
+      picks.append(sk);
 
-      const amt = document.createElement("div"); amt.className = "amt";
-      if (entry) {
-        const ab = document.createElement("b"); ab.textContent = inr.format(entry.l * entry.r); amt.append(ab);
+      const amt = el("div", "amt");
+      if (skipped) {
+        amt.append(el("span", "no-milk", "No milk"));
+      } else if (isMilk(entry)) {
+        amt.append(el("b", null, inr.format(entry.l * entry.r)));
         if (editingRate === d) {
-          const ri = document.createElement("input");
-          ri.className = "rate-edit"; ri.type = "number"; ri.inputMode = "decimal"; ri.id = `rate-${d}`;
+          const ri = el("input", "rate-edit");
+          ri.type = "number"; ri.inputMode = "decimal"; ri.id = `rate-${d}`;
           ri.value = entry.r; ri.setAttribute("aria-label", `Price per litre for day ${d}`);
           amt.append(ri);
           requestAnimationFrame(() => { ri.focus(); ri.select(); });
         } else {
-          const rb = document.createElement("button");
-          rb.type = "button"; rb.className = "rate-btn"; rb.textContent = `@ ₹${num(entry.r)}/L`;
-          rb.title = "Change the price for this day";
+          const rb = el("button", "rate-btn", `@ ₹${num(entry.r)}/L`);
+          rb.type = "button"; rb.title = "Change the price for this day";
           amt.append(rb);
         }
       } else {
-        const e = document.createElement("b"); e.className = "empty-amt"; e.textContent = "—"; amt.append(e);
+        amt.append(el("b", "empty-amt", "—"));
       }
       row.append(dt, picks, amt);
       frag.append(row);
@@ -278,31 +363,37 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   }
 
   function renderTotals() {
-    let litres = 0, amount = 0, n = 0;
-    Object.values(days).forEach((e) => { if (e && e.l > 0) { litres += e.l; amount += e.l * e.r; n++; } });
+    let litres = 0, amount = 0, n = 0, skips = 0;
+    Object.values(days).forEach((e) => {
+      if (e && e.skip) skips++;
+      else if (isMilk(e)) { litres += e.l; amount += e.l * e.r; n++; }
+    });
     $("tLitres").textContent = num(litres) + " L";
     $("tDays").textContent = n;
+    $("tSkip").textContent = skips;
     $("tAmount").textContent = inr.format(amount);
     $("tLabel").textContent = "Total for " + new Date(view.y, view.m, 1).toLocaleDateString("en-IN", { month: "long" });
-    $("applyAll").hidden = !Object.values(days).some((e) => e && e.r !== rate);
+    $("applyAll").hidden = !Object.values(days).some((e) => isMilk(e) && e.r !== rate);
     $("applyAll").textContent = `Use ₹${num(rate)} for every day this month`;
-    return { litres, amount, n };
+    return { litres, amount, n, skips };
   }
 
   function setDay(d, l) {
     if (!(l > 0)) delete days[d];
-    else days[d] = { l, r: days[d] ? days[d].r : rate };
+    else days[d] = { l, r: isMilk(days[d]) ? days[d].r : rate };
     save();
   }
 
-  // ---------- events ----------
   $("days").addEventListener("click", (e) => {
     const row = e.target.closest(".day"); if (!row) return;
     const d = +row.dataset.day;
     const chip = e.target.closest(".chip");
-    if (chip) {
+    if (chip && chip.classList.contains("skip")) {
+      if (days[d] && days[d].skip) delete days[d]; else days[d] = { skip: true };
+      save(); render();
+    } else if (chip) {
       const l = +chip.dataset.l;
-      setDay(d, days[d] && days[d].l === l ? 0 : l); // tap again to clear
+      setDay(d, isMilk(days[d]) && days[d].l === l ? 0 : l); // tap again to clear
       render();
     } else if (e.target.closest(".rate-btn")) { editingRate = d; render(); }
   });
@@ -310,7 +401,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     if (!e.target.classList.contains("custom")) return;
     const d = +e.target.closest(".day").dataset.day;
     const l = parseFloat(e.target.value);
-    if (l > 0) days[d] = { l, r: days[d] ? days[d].r : rate }; else delete days[d];
+    if (l > 0) days[d] = { l, r: isMilk(days[d]) ? days[d].r : rate }; else delete days[d];
     renderTotals();
   });
   $("days").addEventListener("change", (e) => {
@@ -319,7 +410,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     if (e.target.classList.contains("custom")) { setDay(d, parseFloat(e.target.value)); render(); }
     else if (e.target.classList.contains("rate-edit")) {
       const r = parseFloat(e.target.value);
-      if (days[d] && r >= 0) { days[d].r = r; save(); }
+      if (isMilk(days[d]) && r >= 0) { days[d].r = r; save(); }
       editingRate = null; render();
     }
   });
@@ -339,7 +430,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     if (!(r >= 0)) { $("rate").value = rate; return; }
     rate = r; save(); renderTotals();
   });
-  $("applyAll").addEventListener("click", () => { Object.values(days).forEach((e) => { e.r = rate; }); save(); render(); });
+  $("applyAll").addEventListener("click", () => { Object.values(days).forEach((e) => { if (isMilk(e)) e.r = rate; }); save(); render(); });
 
   function go(delta) {
     const dt = new Date(view.y, view.m + delta, 1);
@@ -353,38 +444,334 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
     const t = renderTotals();
     const lines = [`Milk bill: ${monthName(view.y, view.m)}`];
     Object.keys(days).map(Number).sort((a, b) => a - b).forEach((d) => {
-      const e = days[d]; lines.push(`${d}: ${num(e.l)} L × ₹${num(e.r)} = ${inr.format(e.l * e.r)}`);
+      const e = days[d];
+      if (e.skip) lines.push(`${d}: No milk`);
+      else if (isMilk(e)) lines.push(`${d}: ${num(e.l)} L × ₹${num(e.r)} = ${inr.format(e.l * e.r)}`);
     });
     lines.push(`Total: ${num(t.litres)} L over ${t.n} days = ${inr.format(t.amount)}`);
     return lines.join("\n");
   }
-  $("copy").addEventListener("click", async () => {
-    const btn = $("copy"), text = billText();
-    const done = (m) => { btn.textContent = m; setTimeout(() => (btn.textContent = "Copy bill"), 1800); };
-    try { await navigator.clipboard.writeText(text); done("Copied"); }
-    catch { done("Couldn't copy"); }
+  async function copyText(text, btn, label) {
+    const done = (m) => { btn.textContent = m; setTimeout(() => (btn.textContent = label), 1800); };
+    try { await navigator.clipboard.writeText(text); done("Copied"); } catch { done("Couldn't copy"); }
+  }
+  $("copy").addEventListener("click", () => copyText(billText(), $("copy"), "Copy bill"));
+
+  // inline "are you sure" for clearing
+  function confirmInline(wrapId, question, yesText, onYes, buttonHtmlFn) {
+    const wrap = $(wrapId); const original = wrap.firstElementChild;
+    const q = el("span", null, question + " ");
+    const yes = el("button", "link-btn danger", yesText);
+    const no = el("button", "link-btn", "Keep"); no.style.marginLeft = "12px";
+    const restore = () => wrap.replaceChildren(original);
+    yes.onclick = () => { onYes(); restore(); };
+    no.onclick = restore;
+    wrap.replaceChildren(q, yes, no);
+  }
+  $("clear").onclick = () => confirmInline("clearWrap", "Clear every day this month?", "Yes, clear", () => { days = {}; save(); render(); });
+
+  // ================= RATION LIST =================
+  // Common items kept in the app (works offline). Format: Name | other names people may type
+  const CATALOG = `
+Atta (wheat flour)|gehu aata flour|Staples
+Maida|refined flour|Staples
+Besan|gram flour|Staples
+Sooji|rava semolina suji|Staples
+Rice|chawal|Staples
+Basmati rice|chawal|Staples
+Poha|flattened rice chivda|Staples
+Toor dal|arhar tur dal|Dal
+Moong dal|mung dal|Dal
+Chana dal|dal|Dal
+Masoor dal|lentil dal|Dal
+Urad dal|dal|Dal
+Rajma|kidney beans|Dal
+Kabuli chana|chole chickpeas|Dal
+Kala chana|black chickpeas|Dal
+Sugar|cheeni shakkar|Staples
+Jaggery|gud gur|Staples
+Salt|namak|Staples
+Rock salt|sendha namak|Staples
+Mustard oil|sarson tel oil|Oil
+Sunflower oil|refined oil tel|Oil
+Groundnut oil|mungfali tel peanut oil|Oil
+Ghee|desi ghee|Oil
+Tea|chai patti|Drinks
+Coffee||Drinks
+Turmeric powder|haldi|Spices
+Red chilli powder|lal mirch|Spices
+Coriander powder|dhaniya|Spices
+Cumin seeds|jeera|Spices
+Garam masala||Spices
+Mustard seeds|rai sarson|Spices
+Hing|asafoetida|Spices
+Black pepper|kali mirch|Spices
+Cardamom|elaichi|Spices
+Cloves|laung|Spices
+Cinnamon|dalchini|Spices
+Bay leaf|tej patta|Spices
+Kasuri methi|fenugreek|Spices
+Ajwain|carom|Spices
+Fennel seeds|saunf|Spices
+Chaat masala||Spices
+Sambar masala||Spices
+Curd|dahi yogurt|Dairy
+Paneer|cottage cheese|Dairy
+Butter|makhan|Dairy
+Cheese||Dairy
+Bread|pav|Dairy
+Eggs|anda|Dairy
+Onion|pyaz kanda|Vegetables
+Potato|aloo|Vegetables
+Tomato|tamatar|Vegetables
+Garlic|lehsun lahsun|Vegetables
+Ginger|adrak|Vegetables
+Green chilli|hari mirch|Vegetables
+Coriander leaves|dhaniya patta|Vegetables
+Lemon|nimbu|Vegetables
+Cabbage|patta gobhi|Vegetables
+Cauliflower|phool gobhi|Vegetables
+Spinach|palak|Vegetables
+Lady finger|bhindi okra|Vegetables
+Brinjal|baingan|Vegetables
+Capsicum|shimla mirch|Vegetables
+Carrot|gajar|Vegetables
+Green peas|matar|Vegetables
+Cucumber|kheera kakdi|Vegetables
+Bottle gourd|lauki dudhi|Vegetables
+Bitter gourd|karela|Vegetables
+Mint leaves|pudina|Vegetables
+Curry leaves|kadi patta|Vegetables
+Banana|kela|Fruits
+Apple|seb|Fruits
+Orange|santra|Fruits
+Papaya|papita|Fruits
+Grapes|angoor|Fruits
+Pomegranate|anar|Fruits
+Mango|aam|Fruits
+Biscuits||Snacks
+Namkeen|bhujia|Snacks
+Noodles|maggi|Snacks
+Pasta||Snacks
+Tomato ketchup|sauce|Snacks
+Pickle|achar|Snacks
+Papad||Snacks
+Almonds|badam|Dry fruits
+Cashews|kaju|Dry fruits
+Raisins|kishmish|Dry fruits
+Walnuts|akhrot|Dry fruits
+Detergent powder|washing powder surf|Household
+Dishwash bar|vim bartan|Household
+Dishwash liquid|bartan|Household
+Bath soap|sabun|Household
+Shampoo||Household
+Toothpaste||Household
+Toothbrush||Household
+Hair oil|tel|Household
+Floor cleaner|phenyl|Household
+Toilet cleaner||Household
+Agarbatti|incense|Household
+Matchbox|machis|Household
+Garbage bags|dustbin bags|Household
+Tissue paper||Household
+Aluminium foil||Household
+Mosquito repellent|machhar|Household
+Handwash||Household
+Sanitary pads||Household`.trim().split("\n").map((line) => {
+    const [name, alt, cat] = line.split("|");
+    return { name, cat, words: (name + " " + alt).toLowerCase().replace(/[()]/g, " ").split(/\s+/).filter(Boolean) };
   });
 
-  function askClear() {
-    const wrap = $("clearWrap"); wrap.replaceChildren();
-    const q = document.createElement("span"); q.textContent = "Clear every day this month? ";
-    const yes = document.createElement("button"); yes.className = "link-btn"; yes.textContent = "Yes, clear";
-    const no = document.createElement("button"); no.className = "link-btn"; no.textContent = "Keep"; no.style.marginLeft = "12px";
-    yes.onclick = () => { days = {}; save(); render(); restoreClear(); };
-    no.onclick = restoreClear;
-    wrap.append(q, yes, no);
-  }
-  function restoreClear() {
-    const b = document.createElement("button"); b.className = "link-btn"; b.id = "clear"; b.textContent = "Clear this month";
-    b.onclick = askClear; $("clearWrap").replaceChildren(b);
-  }
-  $("clear").onclick = askClear;
+  let ration = [];   // [{ id, name, sub, img, qty, done }]
+  function loadRation() { try { ration = JSON.parse(localStorage.getItem(LS_RATION) || "[]") || []; } catch { ration = []; } }
+  function saveRation() { try { localStorage.setItem(LS_RATION, JSON.stringify(ration)); } catch {} }
+  const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const inList = (name) => ration.some((r) => norm(r.name) === norm(name));
 
-  // ---------- backup / restore ----------
+  function addItem(p) {
+    if (inList(p.name)) return;
+    ration.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: p.name, sub: p.sub || "", img: p.img || "", qty: "", done: false });
+    saveRation(); renderList(); renderResults();
+  }
+
+  function thumb(p) {
+    const t = el("div", "thumb");
+    if (p.img) {
+      const img = el("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.src = p.img;
+      img.onerror = () => { t.replaceChildren(document.createTextNode(p.name.charAt(0).toUpperCase())); };
+      t.append(img);
+    } else t.textContent = p.name.charAt(0).toUpperCase();
+    return t;
+  }
+
+  function renderList() {
+    const done = ration.filter((r) => r.done).length;
+    $("listCount").textContent = ration.length ? `${ration.length} item${ration.length > 1 ? "s" : ""}${done ? `, ${done} ticked` : ""}` : "";
+    if (!ration.length) {
+      $("items").replaceChildren(el("div", "empty", "Your list is empty. Search above and tap Add, or type any item and add it."));
+      return;
+    }
+    const sorted = [...ration.filter((r) => !r.done), ...ration.filter((r) => r.done)];
+    const frag = document.createDocumentFragment();
+    sorted.forEach((r) => {
+      const row = el("div", "item" + (r.done ? " done" : "")); row.dataset.id = r.id;
+      const tk = el("button", "tick", "✓"); tk.type = "button";
+      tk.setAttribute("aria-label", (r.done ? "Untick " : "Tick ") + r.name);
+      tk.setAttribute("aria-pressed", r.done ? "true" : "false");
+      const tx = el("div", "item-text"); tx.append(el("b", null, r.name)); if (r.sub) tx.append(el("small", null, r.sub));
+      const q = el("input", "qty"); q.type = "text"; q.placeholder = "Qty"; q.value = r.qty || ""; q.id = "qty-" + r.id;
+      q.setAttribute("aria-label", "Quantity for " + r.name);
+      const rm = el("button", "remove", "✕"); rm.type = "button"; rm.setAttribute("aria-label", "Remove " + r.name);
+      row.append(tk, tx, q, rm);
+      frag.append(row);
+    });
+    $("items").replaceChildren(frag);
+  }
+
+  $("items").addEventListener("click", (e) => {
+    const row = e.target.closest(".item"); if (!row) return;
+    const r = ration.find((x) => x.id === row.dataset.id); if (!r) return;
+    if (e.target.closest(".tick")) { r.done = !r.done; saveRation(); renderList(); }
+    else if (e.target.closest(".remove")) { ration = ration.filter((x) => x !== r); saveRation(); renderList(); renderResults(); }
+  });
+  $("items").addEventListener("input", (e) => {
+    if (!e.target.classList.contains("qty")) return;
+    const r = ration.find((x) => x.id === e.target.closest(".item").dataset.id);
+    if (r) { r.qty = e.target.value; saveRation(); }
+  });
+  $("items").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.target.blur(); });
+
+  // ---- search ----
+  let query = "", online = { q: "", state: "idle", items: [] }, searchTimer = null, controller = null;
+
+  function localMatches(q) {
+    const parts = norm(q).split(" ").filter(Boolean);
+    if (!parts.length) return [];
+    return CATALOG
+      .filter((c) => parts.every((p) => c.words.some((w) => w.startsWith(p))))
+      .sort((a, b) => (a.name.toLowerCase().startsWith(parts[0]) ? 0 : 1) - (b.name.toLowerCase().startsWith(parts[0]) ? 0 : 1))
+      .slice(0, 6)
+      .map((c) => ({ name: c.name, sub: c.cat }));
+  }
+
+  function cleanBrand(b) {
+    const list = Array.isArray(b) ? b : (b ? String(b).split(",") : []);
+    const first = (list[0] || "").replace(/^[a-z]{2}:/i, "").replace(/ is sold by.*$/i, "").trim();
+    return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
+  }
+  function titleCase(s) { return s.replace(/\s+/g, " ").trim().replace(/\b([a-z])/g, (m) => m.toUpperCase()); }
+
+  async function searchOnline(q) {
+    if (controller) controller.abort();
+    controller = new AbortController();
+    online = { q, state: "loading", items: [] }; renderResults();
+    try {
+      const url = "https://search.openfoodfacts.org/search?page_size=24&fields=product_name,brands,quantity,image_small_url&q=" + encodeURIComponent(q);
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error("bad");
+      const data = await res.json();
+      const seen = new Set(), items = [];
+      (data.hits || []).forEach((h) => {
+        const pn = (h.product_name || "").trim(); if (!pn) return;
+        const name = titleCase(pn);
+        const qty = (h.quantity || "").toString().trim().replace(/(\d)\.0+\b/g, "$1");
+        const key = norm(name) + "|" + norm(qty).replace(/\.0\b/, "").replace(/\s/g, "");
+        if (seen.has(key)) return; seen.add(key);
+        const brand = cleanBrand(h.brands);
+        const sub = brand && !norm(name).includes(norm(brand)) ? brand : "";
+        items.push({ name: qty ? `${name} ${qty}`.replace(/\s+/g, " ") : name, sub: sub || "Branded product", img: h.image_small_url || "" });
+      });
+      if (q !== query) return;
+      online = { q, state: "done", items: items.slice(0, 8) };
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      online = { q, state: "error", items: [] };
+    }
+    renderResults();
+  }
+
+  function resultRow(p) {
+    const row = el("div", "res");
+    const tx = el("div", "res-text"); tx.append(el("b", null, p.name)); if (p.sub) tx.append(el("small", null, p.sub));
+    const added = inList(p.name);
+    const b = el("button", "add-btn" + (added ? " added" : ""), added ? "Added ✓" : "Add");
+    b.type = "button"; b.disabled = added;
+    b.setAttribute("aria-label", (added ? "Already added: " : "Add ") + p.name);
+    b.onclick = () => addItem(p);
+    row.append(thumb(p), tx, b);
+    return row;
+  }
+
+  function renderResults() {
+    const box = $("results");
+    $("clearQ").hidden = !query;
+    if (!query.trim()) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false;
+    const frag = document.createDocumentFragment();
+    const typed = titleCase(query.trim());
+    const local = localMatches(query);
+    if (!local.some((l) => norm(l.name) === norm(typed))) {
+      frag.append(el("div", "res-label", "Add exactly what you typed"));
+      frag.append(resultRow({ name: typed, sub: "Your own item" }));
+    }
+    if (local.length) {
+      frag.append(el("div", "res-label", "Common items"));
+      local.forEach((p) => frag.append(resultRow(p)));
+    }
+    frag.append(el("div", "res-label", "Brands"));
+    if (online.q !== query.trim() || online.state === "loading") frag.append(el("div", "res-note", "Searching brands…"));
+    else if (online.state === "error") frag.append(el("div", "res-note", navigator.onLine === false ? "No internet. Brand search needs internet; common items still work." : "Brand search isn't answering right now. Try again in a bit."));
+    else if (!online.items.length) frag.append(el("div", "res-note", "No branded products found. You can still add what you typed."));
+    else online.items.forEach((p) => frag.append(resultRow(p)));
+    box.replaceChildren(frag);
+  }
+
+  $("q").addEventListener("input", () => {
+    query = $("q").value;
+    clearTimeout(searchTimer);
+    const q = query.trim();
+    if (q.length >= 2) searchTimer = setTimeout(() => searchOnline(q), 400);
+    else { if (controller) controller.abort(); online = { q: "", state: "idle", items: [] }; }
+    renderResults();
+  });
+  $("q").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && query.trim()) { addItem({ name: titleCase(query.trim()), sub: "Your own item" }); }
+  });
+  $("clearQ").addEventListener("click", () => { $("q").value = ""; query = ""; renderResults(); $("q").focus(); });
+
+  function listText() {
+    const lines = ["Ration list"];
+    [...ration.filter((r) => !r.done), ...ration.filter((r) => r.done)].forEach((r) => {
+      lines.push(`${r.done ? "✓" : "•"} ${r.name}${r.qty ? ` (${r.qty})` : ""}`);
+    });
+    return lines.join("\n");
+  }
+  $("shareList").addEventListener("click", async () => {
+    if (!ration.length) return;
+    const text = listText();
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    copyText(text, $("shareList"), "Share list");
+  });
+  $("removeDone").addEventListener("click", () => { ration = ration.filter((r) => !r.done); saveRation(); renderList(); renderResults(); });
+  $("clearList").onclick = () => confirmInline("clearListWrap", "Remove every item?", "Yes, clear", () => { ration = []; saveRation(); renderList(); renderResults(); });
+
+  // ================= TABS =================
+  function showTab(name) {
+    const milk = name !== "ration";
+    $("tabMilk").setAttribute("aria-selected", milk); $("tabRation").setAttribute("aria-selected", !milk);
+    $("panelMilk").hidden = !milk; $("panelRation").hidden = milk;
+    $("totalBar").hidden = !milk; $("monthNav").style.visibility = milk ? "visible" : "hidden";
+    document.body.className = milk ? "tab-milk" : "tab-ration";
+    try { localStorage.setItem(LS_TAB, milk ? "milk" : "ration"); } catch {}
+  }
+  $("tabMilk").addEventListener("click", () => showTab("milk"));
+  $("tabRation").addEventListener("click", () => showTab("ration"));
+
+  // ================= BACKUP =================
   $("backup").addEventListener("click", async () => {
     const all = readAll();
     const name = `milk-hisab-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    const blob = new Blob([JSON.stringify({ app: "milk-hisab", version: 1, ...all }, null, 1)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "milk-hisab", version: 2, ...all, ration }, null, 1)], { type: "application/json" });
     const file = new File([blob], name, { type: "application/json" });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -407,30 +794,36 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
       const all = readAll();
       all.months = Object.assign({}, all.months || {}, data.months);
       if (typeof data.rate === "number") all.rate = data.rate;
-      writeAll(all); loadMonth(); $("rate").value = rate; render();
+      writeAll(all);
+      if (Array.isArray(data.ration)) {
+        data.ration.forEach((r) => { if (r && r.name && !inList(r.name)) ration.push(r); });
+        saveRation(); renderList();
+      }
+      loadMonth(); $("rate").value = rate; render();
       $("backupNote").textContent = "Backup restored.";
     } catch { $("backupNote").textContent = "That file isn't a Milk Hisab backup. Pick the file saved with \"Save backup\"."; }
     e.target.value = "";
   });
 
-  // ---------- Home Screen tip (iPhone Safari, not yet installed) ----------
+  // ================= HOME SCREEN TIP =================
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   let tipHidden = false; try { tipHidden = localStorage.getItem("milk-hisab-tip") === "hide"; } catch {}
   if (isIOS && !standalone && !tipHidden) $("install").hidden = false;
   $("installClose").addEventListener("click", () => { $("install").hidden = true; try { localStorage.setItem("milk-hisab-tip", "hide"); } catch {} });
 
-  // ---------- offline support ----------
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
-  // ---------- start ----------
-  loadMonth();
+  // ================= START =================
+  loadMonth(); loadRation();
   $("rate").value = rate;
-  render();
+  render(); renderList();
+  let lastTab = "milk"; try { lastTab = localStorage.getItem(LS_TAB) || "milk"; } catch {}
+  showTab(lastTab);
   const todayRow = document.querySelector(".day.is-today");
-  if (todayRow && todayRow.dataset.day > 4) todayRow.scrollIntoView({ block: "center" });
+  if (lastTab !== "ration" && todayRow && todayRow.dataset.day > 4) todayRow.scrollIntoView({ block: "center" });
 })();
 </script>
 </body>

@@ -1,5 +1,5 @@
 // Keeps the app working without internet. Bump VERSION when files change.
-const VERSION = "milk-hisab-v1";
+const VERSION = "milk-hisab-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -14,6 +14,7 @@ self.addEventListener("activate", (e) => {
 // Network first (so updates arrive), cache when offline.
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  if (new URL(e.request.url).origin !== self.location.origin) return; // product search and photos: always live
   e.respondWith(
     fetch(e.request)
       .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return res; })
